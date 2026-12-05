@@ -117,7 +117,7 @@ As a cybersecurity-focused engineer, this backend is built following **OWASP Top
 2. **XSS Sanitization:** All incoming text strings are HTML entity-encoded (`&lt;`, `&gt;`, `&quot;`, `&#x27;`) prior to database storage.
 3. **Anti-Spam Honeypot:** Form features hidden honeypot traps (`_gotcha`) that silently filter automated bots without exposing system internals.
 4. **Rate Limiting:** Global rate limiting (300 req / 15 min), strict contact form throttling (8 submissions / hour), and brute-force protection on `/api/admin/login` (10 attempts / 15 min).
-5. **Timing-Safe Crypto:** Admin password hashing uses Node's native `crypto.scryptSync` with unique salts, and verification utilizes `crypto.timingSafeEqual` to eliminate side-channel timing attacks.
+5. **Admin access** requires a new password and signing key in the hosting environment. Change both there to invalidate previous sessions.
 6. **Atomic File Persistence:** Data layer writes to temporary files before atomic file renaming (`fs.renameSync`), eliminating risk of JSON corruption upon sudden process terminations.
 
 ---
@@ -131,8 +131,8 @@ PORT=5000
 NODE_ENV=development
 
 # Admin Authentication
-ADMIN_SECRET_KEY=
-ADMIN_PASSWORD=
+PORTFOLIO_ADMIN_SIGNING_KEY=
+PORTFOLIO_ADMIN_PASSWORD=
 
 # Optional SMTP Email Notifications
 # If left unset, contact submissions are stored safely in data/messages.json

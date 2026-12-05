@@ -14,8 +14,8 @@ export const config = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isProduction: process.env.NODE_ENV === 'production',
   admin: {
-    secretKey: process.env.ADMIN_SECRET_KEY || '',
-    defaultPassword: process.env.ADMIN_PASSWORD || ''
+    secretKey: process.env.PORTFOLIO_ADMIN_SIGNING_KEY || '',
+    defaultPassword: process.env.PORTFOLIO_ADMIN_PASSWORD || ''
   },
   smtp: {
     host: process.env.SMTP_HOST || '',

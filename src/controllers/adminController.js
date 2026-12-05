@@ -116,35 +116,3 @@ export function getAdminAnalytics(req, res) {
   }
 }
 
-export function updateAdminPassword(req, res) {
-  try {
-    const { currentPassword, newPassword } = req.body;
-    if (!newPassword || newPassword.length < 8) {
-      return res.status(400).json({
-        success: false,
-        error: 'New password must be at least 8 characters long.'
-      });
-    }
-
-    const isValid = db.admin.verifyPassword(currentPassword);
-    if (!isValid) {
-      return res.status(401).json({
-        success: false,
-        error: 'Current password verification failed.'
-      });
-    }
-
-    db.admin.updatePassword(newPassword);
-    return res.status(200).json({
-      success: true,
-      message: 'Admin password updated successfully.'
-    });
-  } catch (err) {
-    console.error('[UPDATE ADMIN PASSWORD ERROR]', err);
-    return res.status(500).json({
-      success: false,
-      error: 'Failed to update admin password.'
-    });
-  }
-}
-

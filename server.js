@@ -93,7 +93,7 @@ const publicDir = path.join(__dirname, 'public');
 if (fs.existsSync(publicDir)) {
   app.use(express.static(publicDir));
 }
-app.use(express.static(__dirname));
+app.use('/screenshots', express.static(path.join(__dirname, 'screenshots')));
 
 // Serve Admin Dashboard
 app.get('/admin', (req, res) => {

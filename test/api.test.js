@@ -1,6 +1,9 @@
 import assert from 'node:assert';
 import test from 'node:test';
-import app from '../server.js';
+import { randomBytes } from 'node:crypto';
+process.env.PORTFOLIO_ADMIN_SIGNING_KEY = randomBytes(48).toString('hex');
+process.env.PORTFOLIO_ADMIN_PASSWORD = randomBytes(32).toString('hex');
+const { default: app } = await import('../server.js');
 
 let server;
 let baseUrl;
@@ -102,11 +105,11 @@ test('Admin Auth: POST /api/admin/login and retrieve messages', async () => {
   });
   assert.strictEqual(badLogin.status, 401);
 
-  // Test valid login with default dev password
+  // Test valid login with ephemeral password
   const goodLogin = await fetch(`${baseUrl}/api/admin/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password: '' })
+    body: JSON.stringify({ password: process.env.PORTFOLIO_ADMIN_PASSWORD })
   });
   assert.strictEqual(goodLogin.status, 200);
   const loginData = await goodLogin.json();

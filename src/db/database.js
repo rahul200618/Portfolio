@@ -49,7 +49,7 @@ const MESSAGES_FILE = path.join(dataDir, 'messages.json');
 const ANALYTICS_FILE = path.join(dataDir, 'analytics.json');
 const PROJECTS_FILE = path.join(dataDir, 'projects.json');
 const SKILLS_FILE = path.join(dataDir, 'skills.json');
-const ADMIN_FILE = path.join(dataDir, 'admin.json');
+
 
 // Initialize Files with Seed Data if Missing
 safeReadJsonSync(PROJECTS_FILE, initialProjects);
@@ -66,23 +66,7 @@ const initialAnalytics = {
 safeReadJsonSync(ANALYTICS_FILE, initialAnalytics);
 safeReadJsonSync(MESSAGES_FILE, []);
 
-// Admin setup: hash password with scrypt
-function hashPassword(password, salt) {
-  return crypto.scryptSync(password, salt, 64).toString('hex');
-}
 
-function initAdminSync() {
-  if (!fs.existsSync(ADMIN_FILE)) {
-    const salt = crypto.randomBytes(16).toString('hex');
-    const hash = hashPassword(config.admin.defaultPassword, salt);
-    safeWriteJsonSync(ADMIN_FILE, {
-      salt,
-      hash,
-      lastLogin: null
-    });
-  }
-}
-initAdminSync();
 
 // Database Interface
 export const db = {
@@ -289,30 +273,11 @@ export const db = {
   },
 
   admin: {
-    verifyPassword: (inputPassword) => {
-      const adminData = safeReadJsonSync(ADMIN_FILE, null);
-      if (!adminData) return false;
-      const computedHash = hashPassword(inputPassword, adminData.salt);
-      const hashBuffer = Buffer.from(computedHash, 'hex');
-      const targetBuffer = Buffer.from(adminData.hash, 'hex');
-      if (hashBuffer.length !== targetBuffer.length) return false;
-      const isMatch = crypto.timingSafeEqual(hashBuffer, targetBuffer);
-      if (isMatch) {
-        adminData.lastLogin = new Date().toISOString();
-        safeWriteJsonSync(ADMIN_FILE, adminData);
-      }
-      return isMatch;
-    },
-    updatePassword: (newPassword) => {
-      const salt = crypto.randomBytes(16).toString('hex');
-      const hash = hashPassword(newPassword, salt);
-      safeWriteJsonSync(ADMIN_FILE, {
-        salt,
-        hash,
-        lastLogin: new Date().toISOString()
-      });
-      return true;
+    verifyPassword(input) {
+      const { secretKey, defaultPassword } = config.admin;
+      if (!secretKey || !defaultPassword || typeof input !== 'string') return false;
+      const digest = value => crypto.createHash('sha256').update(value).digest();
+      return crypto.timingSafeEqual(digest(input), digest(defaultPassword));
     }
   }
 };
-

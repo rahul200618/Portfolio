@@ -3,4 +3,9 @@ node_modules/
 .DS_Store
 *.log
 data/temp/
-
+.env.*
+!.env.example
+data/admin.json
+data/messages.json
+data/analytics.json
+data/*.tmp

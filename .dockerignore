@@ -4,4 +4,9 @@ npm-debug.log
 .gitignore
 .env
 data/temp
-
+.env.*
+!.env.example
+data/admin.json
+data/messages.json
+data/analytics.json
+data/*.tmp

@@ -3,6 +3,7 @@ import { config } from '../config/index.js';
 
 // Create a signed tamper-proof token for admin session
 export function createAdminToken() {
+  if (!config.admin.secretKey) throw new Error('Admin disabled');
   const payload = {
     role: 'admin',
     issuedAt: Date.now(),
@@ -18,6 +19,7 @@ export function createAdminToken() {
 
 // Verify admin token
 export function verifyAdminToken(token) {
+  if (!config.admin.secretKey || !config.admin.defaultPassword) return false;
   if (!token || typeof token !== 'string') return false;
   const parts = token.split('.');
   if (parts.length !== 2) return false;
