@@ -113,6 +113,31 @@
     "status": "Verified"
   },
   {
+    "id": "quiz-and-ladder",
+    "title": "Quiz-and-Ladder",
+    "tagline": "API-INTEGRATED MULTIPLAYER WEB GAME",
+    "category": "engineering",
+    "subCategory": "fullstack",
+    "featured": false,
+    "description": "An interactive board game with a twist — answer trivia correctly to climb ladders or escape snakes, powered by live external APIs.",
+    "highlights": [
+      "Integrates OpenTDB (live trivia) and random.org (true random dice) APIs simultaneously",
+      "Two-player turn engine with modal quiz system and bounce-back logic"
+    ],
+    "techStack": [
+      "JavaScript",
+      "HTML/CSS",
+      "OpenTDB API",
+      "random.org API"
+    ],
+    "links": {
+      "live": null,
+      "github": "https://github.com/rahul200618/Quiz-and-Ladder-A-Web-game"
+    },
+    "image": null,
+    "status": "Completed"
+  },
+  {
     "id": "rank-prediction",
     "title": "RankPrediction",
     "tagline": "AI COUNSELING INTELLIGENCE PLATFORM",
@@ -437,7 +462,7 @@
     "id": "formula-bharat-2026",
     "title": "Formula Bharat 2026 — RevX Atria (E17)",
     "tagline": "EV POWERTRAIN & ELECTRICAL SYSTEMS",
-    "category": "engineering",
+    "category": "experience",
     "subCategory": "engineering",
     "featured": false,
     "description": "Core team member for Atria University's Formula Bharat 2026 electric race vehicle — hands-on exposure to EV drivetrain integration and electrical systems.",

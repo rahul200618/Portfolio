@@ -17,6 +17,7 @@
       if (p.id === 'curated-cinema') return 'bar-cinema';
       return 'bar-web';
     }
+    if (p.id === 'quiz-and-ladder') return 'bar-game';
     if (p.category === 'production') return 'bar-intern';
     if (p.category === 'ai_ml') return 'bar-ai';
     if (p.category === 'cybersecurity') return 'bar-cyber';
@@ -94,7 +95,11 @@
         const json = await res.json();
         if (json.success && Array.isArray(json.data) && json.data.length > 0) {
           cachedProjects = json.data;
-          renderProjectCards(cachedProjects);
+          // Show only standalone/personal projects here; items shown in Experience live strictly in #experience
+          const standaloneProjects = cachedProjects.filter(
+            p => p.category !== 'production' && p.category !== 'experience' && p.id !== 'formula-bharat-2026'
+          );
+          renderProjectCards(standaloneProjects);
         }
       }
     } catch (e) {
