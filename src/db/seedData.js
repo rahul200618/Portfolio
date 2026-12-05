@@ -36,7 +36,7 @@ export const initialProjects = [
     ],
     techStack: ["Full Stack", "UI/UX", "JavaScript", "React", "Video.js", "Tailwind CSS"],
     links: {
-      live: "https://ai.studio/apps/drive/1LW3wz8j-uInj_2CIDa3WJLV6lNqUYwNf?fullscreenApplet=true",
+      live: "https://cine-indie-app.vercel.app/",
       github: "https://github.com/rahul200618/CineIndie-App"
     },
     image: "cinema-preview.png",
