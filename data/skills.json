@@ -31,6 +31,7 @@
       "ORMs: Prisma ORM, Drizzle ORM",
       "Real-time & Queues: Socket.IO, BullMQ, Upstash Redis",
       "Edge & Serverless: Cloudflare Workers, Cloudflare Pages (Nitro), Vercel",
+      "CI/CD Pipelines & Automated Deployment",
       "Cross-Platform: Capacitor (Android/iOS), Tauri (Desktop)",
       "Payments: Cashfree Payment Gateway, Razorpay"
     ]

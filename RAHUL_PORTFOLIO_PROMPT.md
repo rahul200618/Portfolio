@@ -231,7 +231,7 @@ Atria University, Bengaluru
 
 ## 📁 RESUME
 
-**File:** `Rahul_Resume4.3.pdf` *(located in Portfolio/ directory)*
+**File:** `Rahul_Resume4.4.pdf` *(located in Portfolio/ and Portfolio/public/ directories)*
 
 ---
 

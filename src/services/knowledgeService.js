@@ -327,9 +327,12 @@ class KnowledgeService {
     const uniquePdfs = Array.from(uniqueMap.values());
     this.resumeData.allFiles = [];
 
-    // Identify primary resume (matching 'resume' in name, sorted by newest)
+    // Identify primary resume (matching 'resume' in name, sorted by newest then version descending)
     const resumePdfs = uniquePdfs.filter(p => p.name.toLowerCase().includes('resume'));
-    resumePdfs.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    resumePdfs.sort((a, b) => {
+      if (Math.abs(b.mtimeMs - a.mtimeMs) > 1000) return b.mtimeMs - a.mtimeMs;
+      return b.name.localeCompare(a.name, undefined, { numeric: true, sensitivity: 'base' });
+    });
     const primaryResume = resumePdfs[0] || uniquePdfs[0] || null;
 
     let primaryExtractedText = '';

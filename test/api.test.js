@@ -160,6 +160,14 @@ test('GET /api/chat/suggestions returns rotating prompt recommendations', async 
   assert.ok(data.suggestions.length >= 3);
 });
 
+test('GET /api/resume/download serves the latest PDF resume', async () => {
+  const res = await fetch(`${baseUrl}/api/resume/download`);
+  assert.strictEqual(res.status, 200);
+  assert.strictEqual(res.headers.get('content-type'), 'application/pdf');
+  const buf = await res.arrayBuffer();
+  assert.ok(buf.byteLength > 100000, 'Resume PDF should be non-empty');
+});
+
 test('GET /api/chat/status returns dynamic knowledge telemetry', async () => {
   const res = await fetch(`${baseUrl}/api/chat/status`);
   assert.strictEqual(res.status, 200);
@@ -168,6 +176,7 @@ test('GET /api/chat/status returns dynamic knowledge telemetry', async () => {
   assert.strictEqual(data.status.status, 'active');
   assert.ok(data.status.projectsCount >= 16);
   assert.ok(data.status.trackedResumes.length >= 1);
+  assert.strictEqual(data.status.primaryResume, 'Rahul_Resume4.4.pdf');
   assert.ok(data.status.websiteSectionsIndexed.includes('about'));
   assert.ok(data.status.websiteSectionsIndexed.includes('hero'));
 });
