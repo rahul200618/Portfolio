@@ -287,6 +287,35 @@
         padding: 16px 20px;
       }
     }
+    .report-head, .admin-tabs, header, .header-actions {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+    .report-head {justify-content:space-between;margin-bottom:20px}
+    .report-head p,.report-grid small,.metric-label,.admin-tab:not(.active){color:#98afc9}
+    .report-head p {font-size:14px;line-height:1.6;margin-top:6px}
+    .metrics-grid {grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:24px}
+    .report-grid {display:grid;grid-template-columns:1fr 1fr;gap:20px}
+    .report-grid h3 {margin-bottom:18px;font-size:17px}
+    .report-grid small {font-size:11px;font-weight:400}
+    .report-grid section {min-width:0}
+    .traffic-row {display:grid;grid-template-columns:minmax(0,1fr) 70px 62px;gap:6px;align-items:center;font-size:14px;padding:10px 0;font-variant-numeric:tabular-nums;text-align:right}
+    .traffic-row span:first-child{text-align:left;overflow-wrap:anywhere}
+    .traffic-row:first-child,.traffic-note {font-size:13px;color:#9fb6ce}
+    .traffic-row span:last-child{color:var(--c1)}
+    .traffic-bar {height:4px;border-radius:4px;background:var(--c1);opacity:.78}
+    @media(max-width:800px){
+      .report-grid {grid-template-columns:minmax(0,1fr)}
+      .metrics-grid {grid-template-columns:1fr 1fr;gap:10px}
+      .metrics-grid > :last-child {grid-column:1/-1}
+      .container {padding:20px 14px}
+      .admin-tabs {gap:4px}
+      .admin-tab {padding:9px 7px;font-size:12px}
+      .metric-card {padding:16px}
+    }
+    .delivery {display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:10px;overflow-wrap:anywhere}
+    .delivery strong {flex:1 1 260px;min-width:0}
+    .delivery time {color:#a0b5cc;font-size:13px}
+    .delivery span {color:var(--c1);text-transform:capitalize}
+    .delivery :is([data-event="delivered"],[data-event="opened"],[data-event="clicked"]) {color:#5ee8ab}
+    .delivery :is([data-event="failed"],[data-event="bounced"],[data-event="suppressed"]) {color:#ff8989}
   </style>
 </head>
 <body>
@@ -321,49 +350,29 @@
   <!-- MAIN CONTAINER -->
   <div class="container">
 
-    <!-- METRICS -->
+    <div class="report-head">
+      <div><h2>Traffic overview</h2><p id="traffic-status" role="status">Loading analytics…</p></div>
+      <button class="btn-header" id="refresh-traffic">Refresh</button>
+    </div>
     <div class="metrics-grid">
-      <div class="metric-card mc-blue">
-        <div class="metric-num" id="stat-inquiries">0</div>
-        <div class="metric-label">TOTAL INQUIRIES</div>
-      </div>
-      <div class="metric-card mc-yellow">
-        <div class="metric-num" id="stat-unread">0</div>
-        <div class="metric-label">UNREAD TRANSMISSIONS</div>
-      </div>
-      <div class="metric-card mc-green">
-        <div class="metric-num" id="stat-visits">0</div>
-        <div class="metric-label">PAGE VISITS</div>
-      </div>
-      <div class="metric-card mc-purple">
-        <div class="metric-num" id="stat-downloads">0</div>
-        <div class="metric-label">RESUME DOWNLOADS</div>
+      <div class="metric-card mc-blue"><div class="metric-num" id="stat-visitors">—</div><div class="metric-label">VISITORS · 7 DAYS</div></div>
+      <div class="metric-card mc-green"><div class="metric-num" id="stat-visits">—</div><div class="metric-label">PAGE VIEWS · 7 DAYS</div></div>
+      <div class="metric-card mc-purple"><div class="metric-num" id="stat-downloads">—</div><div class="metric-label">RÉSUMÉ DOWNLOADS · ALL TIME</div></div>
+    </div>
+    <div class="admin-tabs">
+      <button class="admin-tab active" data-tab="analytics">Visitor Analytics</button>
+      <button class="admin-tab" data-tab="messages">Deliveries <span id="inbox-count"></span></button>
+      <button class="admin-tab" data-tab="system">System</button>
+    </div>
+    <div id="tab-analytics" class="tab-content">
+      <div class="report-grid">
+        <section class="metric-card"><h3>Daily traffic <small>UTC</small></h3><div id="traffic-days"></div></section>
+        <section class="metric-card"><h3>Top referrers</h3><div id="traffic-sources"></div></section>
       </div>
     </div>
-
-    <!-- TABS -->
-    <div class="admin-tabs" style="align-items:center;">
-      <button class="admin-tab active" data-tab="messages">Inquiries Inbox (<span id="inbox-count">0</span>)</button>
-      <button class="admin-tab" data-tab="analytics">Visitor Analytics</button>
-      <button class="admin-tab" data-tab="system">API &amp; Server Telemetry</button>
-      <button id="btn-export-csv" class="btn-header" style="margin-left:auto;font-size:10px;">📥 Export CSV</button>
-    </div>
-
-    <!-- TAB: INBOX -->
-    <div id="tab-messages" class="tab-content">
-      <div id="messages-container">
-        <div class="empty-state">Loading contact inquiries...</div>
-      </div>
-    </div>
-
-    <!-- TAB: ANALYTICS -->
-    <div id="tab-analytics" class="tab-content" style="display:none;">
-      <div class="metric-card" style="margin-bottom:20px;">
-        <h3 style="font-family:'JetBrains Mono',monospace;font-size:14px;color:var(--c1);margin-bottom:16px;">// RECENT VISITOR ACTIVITY (LAST 15 SESSIONS)</h3>
-        <div id="recent-visits-list" style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);">
-          Loading visitor logs...
-        </div>
-      </div>
+    <div id="tab-messages" class="tab-content" style="display:none">
+      <div class="report-head"><p id="inbox-summary"></p><a class="btn-header" href="https://mail.google.com/" target="_blank" rel="noopener">Open Gmail</a></div>
+      <div id="messages-container"></div>
     </div>
 
     <!-- TAB: SYSTEM -->
@@ -376,7 +385,7 @@
 
   </div>
 
-  <script src="/js/admin.js"></script>
+  <script src="/js/admin.js?v=mail2"></script>
 </body>
 </html>
 

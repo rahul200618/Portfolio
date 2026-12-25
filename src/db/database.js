@@ -17,6 +17,7 @@ function safeWriteJsonSync(filePath, data) {
   try {
     fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), 'utf8');
     fs.renameSync(tempPath, filePath);
+    return true;
   } catch (err) {
     if (fs.existsSync(tempPath)) {
       try { fs.unlinkSync(tempPath); } catch (_) {}
@@ -45,8 +46,6 @@ function safeReadJsonSync(filePath, defaultValue) {
 }
 
 // File Paths
-const MESSAGES_FILE = path.join(dataDir, 'messages.json');
-const ANALYTICS_FILE = path.join(dataDir, 'analytics.json');
 const PROJECTS_FILE = path.join(dataDir, 'projects.json');
 const SKILLS_FILE = path.join(dataDir, 'skills.json');
 
@@ -55,79 +54,46 @@ const SKILLS_FILE = path.join(dataDir, 'skills.json');
 safeReadJsonSync(PROJECTS_FILE, initialProjects);
 safeReadJsonSync(SKILLS_FILE, initialSkills);
 
-const initialAnalytics = {
-  totalVisits: 1420,
-  uniqueVisitors: 890,
-  resumeDownloads: 215,
-  dailyVisits: {},
-  topReferrers: {},
-  recentVisits: []
-};
-safeReadJsonSync(ANALYTICS_FILE, initialAnalytics);
-safeReadJsonSync(MESSAGES_FILE, []);
+// Keep aggregate counts separate from the old demo analytics and visitor logs.
+const COUNTERS_FILE = path.join(dataDir, 'activity-counts.json');
+const emptyCounts = {totalVisits:0, resumeDownloads:0};
 
-
-
-// Database Interface
-export const db = {
-  messages: {
-    create: (data) => {
-      const messages = safeReadJsonSync(MESSAGES_FILE, []);
-      const newMsg = {
-        id: `msg_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
-        name: data.name,
-        email: data.email,
-        subject: data.subject || 'General Inquiry',
-        message: data.message,
-        ip: data.ip ? crypto.createHash('sha256').update(data.ip).digest('hex').slice(0, 12) : 'anonymous',
-        userAgent: data.userAgent || 'unknown',
-        read: false,
-        replied: false,
-        createdAt: new Date().toISOString()
-      };
-      messages.unshift(newMsg);
-      safeWriteJsonSync(MESSAGES_FILE, messages);
-      return newMsg;
-    },
-    getAll: (filter = {}) => {
-      let list = safeReadJsonSync(MESSAGES_FILE, []);
-      if (filter.unreadOnly) {
-        list = list.filter(m => !m.read);
+async function activityCounts(increment) {
+  try {
+    if (!process.env.VERCEL) {
+      const data = fs.existsSync(COUNTERS_FILE)
+        ? JSON.parse(fs.readFileSync(COUNTERS_FILE,'utf8')) : {...emptyCounts};
+      if (!Object.keys(emptyCounts).every(k=>Number.isSafeInteger(data[k]) && data[k]>=0)) return null;
+      if (increment) {
+        data[increment]++;
+        if (!safeWriteJsonSync(COUNTERS_FILE,data)) return null;
       }
-      return list;
-    },
-    getById: (id) => {
-      const list = safeReadJsonSync(MESSAGES_FILE, []);
-      return list.find(m => m.id === id) || null;
-    },
-    markRead: (id) => {
-      const list = safeReadJsonSync(MESSAGES_FILE, []);
-      const index = list.findIndex(m => m.id === id);
-      if (index === -1) return null;
-      list[index].read = true;
-      list[index].updatedAt = new Date().toISOString();
-      safeWriteJsonSync(MESSAGES_FILE, list);
-      return list[index];
-    },
-    delete: (id) => {
-      let list = safeReadJsonSync(MESSAGES_FILE, []);
-      const initialLen = list.length;
-      list = list.filter(m => m.id !== id);
-      if (list.length !== initialLen) {
-        safeWriteJsonSync(MESSAGES_FILE, list);
-        return true;
-      }
-      return false;
-    },
-    count: () => {
-      const list = safeReadJsonSync(MESSAGES_FILE, []);
-      return {
-        total: list.length,
-        unread: list.filter(m => !m.read).length
-      };
+      return data;
     }
-  },
 
+    // Serverless deployments have no durable local filesystem.
+    const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+    const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+    if (!url || !token || !url.startsWith('https://')) return null;
+    const command = increment ? ['HINCRBY','portfolio:activity',increment,1]
+      : ['HMGET','portfolio:activity','totalVisits','resumeDownloads'];
+    const response = await fetch(url,{
+      method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+      body:JSON.stringify(command),signal:AbortSignal.timeout(2500),redirect:'error'
+    });
+    if (!response.ok) return null;
+    const {result} = await response.json();
+    if (increment) return Number.isSafeInteger(result) ? {[increment]:result} : null;
+    if (!Array.isArray(result) || result.length!==2) return null;
+    const values=result.map(Number);
+    if (!values.every(n=>Number.isSafeInteger(n)&&n>=0)) return null;
+    return {totalVisits:values[0],resumeDownloads:values[1]};
+  } catch {
+    return null;
+  }
+}
+
+export const db = {
   projects: {
     getAll: ({ category, search } = {}) => {
       let list = safeReadJsonSync(PROJECTS_FILE, initialProjects);
@@ -199,71 +165,22 @@ export const db = {
   },
 
   analytics: {
-    recordVisit: ({ ip, userAgent, path: reqPath = '/', referrer = '' }) => {
-      const data = safeReadJsonSync(ANALYTICS_FILE, initialAnalytics);
-      data.totalVisits += 1;
-      
-      const today = new Date().toISOString().split('T')[0];
-      data.dailyVisits[today] = (data.dailyVisits[today] || 0) + 1;
-
-      if (referrer && !referrer.includes('localhost') && !referrer.includes('127.0.0.1')) {
-        try {
-          const refHost = new URL(referrer).hostname;
-          data.topReferrers[refHost] = (data.topReferrers[refHost] || 0) + 1;
-        } catch (_) {}
-      }
-
-      data.recentVisits.unshift({
-        timestamp: new Date().toISOString(),
-        path: reqPath,
-        browser: userAgent ? userAgent.split(' ')[0] : 'unknown'
-      });
-      if (data.recentVisits.length > 50) {
-        data.recentVisits = data.recentVisits.slice(0, 50);
-      }
-
-      safeWriteJsonSync(ANALYTICS_FILE, data);
-      return { totalVisits: data.totalVisits };
-    },
-
-    recordDownload: (type = 'resume') => {
-      const data = safeReadJsonSync(ANALYTICS_FILE, initialAnalytics);
-      if (type === 'resume') {
-        data.resumeDownloads = (data.resumeDownloads || 0) + 1;
-      }
-      safeWriteJsonSync(ANALYTICS_FILE, data);
-      return data.resumeDownloads;
-    },
-
-    getSummary: () => {
-      const data = safeReadJsonSync(ANALYTICS_FILE, initialAnalytics);
-      const messages = safeReadJsonSync(MESSAGES_FILE, []);
-      return {
-        totalVisits: data.totalVisits,
-        uniqueVisitors: data.uniqueVisitors,
-        resumeDownloads: data.resumeDownloads || 0,
-        totalInquiries: messages.length,
-        unreadInquiries: messages.filter(m => !m.read).length,
-        dailyVisits: data.dailyVisits,
-        topReferrers: data.topReferrers,
-        recentVisits: data.recentVisits.slice(0, 15)
-      };
-    }
+    recordVisit: () => activityCounts('totalVisits'),
+    recordDownload: () => activityCounts('resumeDownloads'),
+    getSummary: async () => (await activityCounts()) || { totalVisits: null, resumeDownloads: null }
   },
 
   stats: {
-    getStats: () => {
+    getStats: async () => {
       const projects = safeReadJsonSync(PROJECTS_FILE, initialProjects);
-      const analytics = safeReadJsonSync(ANALYTICS_FILE, initialAnalytics);
-      const messages = safeReadJsonSync(MESSAGES_FILE, []);
+      const analytics = await activityCounts();
       const productionCount = projects.filter(p => p.category === 'production').length;
       
       return {
         totalProjects: projects.length,
         productionAppsShipped: productionCount || 9,
-        liveVisitorCount: analytics.totalVisits,
-        resumeDownloads: analytics.resumeDownloads || 215,
-        messagesReceived: messages.length,
+        liveVisitorCount: analytics?.totalVisits ?? null,
+        resumeDownloads: analytics?.resumeDownloads ?? null,
         cybersecurityAudits: 6,
         primaryDomain: "Cybersecurity (VAPT & Ethical Hacking)",
         status: "Available for Opportunities · 2026",

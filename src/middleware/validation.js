@@ -16,12 +16,8 @@ export function validateContactPayload(req, res, next) {
   const { name, email, subject, message, _gotcha } = req.body;
 
   // 1. Anti-spam Honeypot Check: bots automatically populate hidden input fields
-  if (_gotcha && _gotcha.trim().length > 0) {
-    // Silently reject or simulate success to trap bot without alerting attacker
-    return res.status(200).json({
-      success: true,
-      message: 'Inquiry received successfully!'
-    });
+  if (_gotcha && String(_gotcha).trim()) {
+    return res.status(400).json({ success: false, error: 'Please reload the form and try again.' });
   }
 
   // 2. Validate Name

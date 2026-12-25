@@ -30,12 +30,8 @@ function findLatestResumePath() {
   return candidates[0]?.path || null;
 }
 
-export function downloadResume(req, res) {
+export async function downloadResume(req, res) {
   try {
-    // Record resume download in analytics
-    const totalDownloads = db.analytics.recordDownload('resume');
-    console.log(`[RESUME DOWNLOAD] Resume downloaded. Total downloads: ${totalDownloads}`);
-
     const resumePath = findLatestResumePath();
 
     if (!resumePath) {
@@ -45,6 +41,7 @@ export function downloadResume(req, res) {
       });
     }
 
+    await db.analytics.recordDownload();
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', 'attachment; filename="Rahul_A_Resume.pdf"');
     return res.sendFile(resumePath);

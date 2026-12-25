@@ -2,9 +2,9 @@ import { db } from '../db/database.js';
 
 const startTime = Date.now();
 
-export function getStats(req, res) {
+export async function getStats(req, res) {
   try {
-    const stats = db.stats.getStats();
+    const stats = await db.stats.getStats();
     return res.status(200).json({
       success: true,
       data: stats
@@ -18,19 +18,9 @@ export function getStats(req, res) {
   }
 }
 
-export function recordPageVisit(req, res) {
+export async function recordPageVisit(req, res) {
   try {
-    const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1';
-    const userAgent = req.headers['user-agent'] || 'unknown';
-    const referrer = req.headers['referer'] || '';
-    const reqPath = req.body.path || req.query.path || '/';
-
-    const result = db.analytics.recordVisit({
-      ip: clientIp,
-      userAgent,
-      path: reqPath,
-      referrer
-    });
+    const result = await db.analytics.recordVisit();
 
     return res.status(200).json({
       success: true,

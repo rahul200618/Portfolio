@@ -1,3 +1,5 @@
+import { recentDeliveries } from '../services/deliveries.js';
+import { webAnalytics } from '../services/webAnalytics.js';
 import { db } from '../db/database.js';
 import { createAdminToken } from '../middleware/auth.js';
 
@@ -35,77 +37,13 @@ export function loginAdmin(req, res) {
   }
 }
 
-export function getAdminMessages(req, res) {
+export async function getAdminAnalytics(req, res) {
   try {
-    const { unreadOnly } = req.query;
-    const messages = db.messages.getAll({ unreadOnly: unreadOnly === 'true' });
+    res.set('Cache-Control', 'private, no-store');
+    const [summary, traffic, deliveries] = await Promise.all([db.analytics.getSummary(), webAnalytics(), recentDeliveries()]);
     return res.status(200).json({
       success: true,
-      count: messages.length,
-      data: messages
-    });
-  } catch (err) {
-    console.error('[ADMIN GET MESSAGES ERROR]', err);
-    return res.status(500).json({
-      success: false,
-      error: 'Failed to retrieve messages.'
-    });
-  }
-}
-
-export function markMessageAsRead(req, res) {
-  try {
-    const { id } = req.params;
-    const updated = db.messages.markRead(id);
-    if (!updated) {
-      return res.status(404).json({
-        success: false,
-        error: `Message with ID '${id}' not found.`
-      });
-    }
-    return res.status(200).json({
-      success: true,
-      message: 'Message marked as read.',
-      data: updated
-    });
-  } catch (err) {
-    console.error('[ADMIN MARK READ ERROR]', err);
-    return res.status(500).json({
-      success: false,
-      error: 'Failed to update message.'
-    });
-  }
-}
-
-export function deleteMessage(req, res) {
-  try {
-    const { id } = req.params;
-    const deleted = db.messages.delete(id);
-    if (!deleted) {
-      return res.status(404).json({
-        success: false,
-        error: `Message with ID '${id}' not found.`
-      });
-    }
-    return res.status(200).json({
-      success: true,
-      message: 'Message permanently removed.'
-    });
-  } catch (err) {
-    console.error('[ADMIN DELETE MESSAGE ERROR]', err);
-    return res.status(500).json({
-      success: false,
-      error: 'Failed to delete message.'
-    });
-  }
-}
-
-export function getAdminAnalytics(req, res) {
-  try {
-    const summary = db.analytics.getSummary();
-    return res.status(200).json({
-      success: true,
-      data: summary
+      data: { ...summary, traffic, deliveries }
     });
   } catch (err) {
     console.error('[ADMIN ANALYTICS ERROR]', err);
@@ -115,4 +53,3 @@ export function getAdminAnalytics(req, res) {
     });
   }
 }
-

@@ -3,6 +3,24 @@ import test from 'node:test';
 import { randomBytes } from 'node:crypto';
 process.env.PORTFOLIO_ADMIN_SIGNING_KEY = randomBytes(48).toString('hex');
 process.env.PORTFOLIO_ADMIN_PASSWORD = randomBytes(32).toString('hex');
+Object.assign(process.env,{RESEND_API_KEY:'test-only', RESEND_STATUS_API_KEY:'read-test', CONTACT_RECEIVER_EMAIL:'owner@example.org',VERCEL_ANALYTICS_TOKEN:'',GEMINI_API_KEY:''});
+const realFetch=globalThis.fetch;
+let rejectMail=false, denyRead=false;
+globalThis.fetch=async (url,options)=>{
+  if(url==='https://api.resend.com/emails'){
+    const body=JSON.parse(options.body);
+    assert.equal(body.to,'owner@example.org');
+    assert.equal(body.reply_to,'jane@enterprise.tech');
+    return rejectMail ? new Response(null,{status:403}) : Response.json({id:'accepted'});
+  }
+  if(url.startsWith('https://api.resend.com/emails?')){
+    assert.equal(options.headers.Authorization,'Bearer read-test');
+    if(denyRead) return new Response(null,{status:403});
+    const entry={to:['owner@example.org'],subject:'Portfolio inquiry: Demo',last_event:'delivered',created_at:'2026-12-25',text:'private'};
+    return Response.json({data:[entry,{...entry,to:['elsewhere@example.org']},{...entry,subject:'Unrelated'}]});
+  }
+  return realFetch(url,options);
+};
 const { default: app } = await import('../server.js');
 
 let server;
@@ -65,7 +83,7 @@ test('GET /api/skills returns structured domain taxonomy', async () => {
   assert.ok(data.data.aiml);
 });
 
-test('POST /api/contact validates and stores message', async () => {
+test('POST /api/contact requires mail acceptance', async () => {
   const payload = {
     name: 'Jane Recruiter',
     email: 'jane@enterprise.tech',
@@ -82,7 +100,12 @@ test('POST /api/contact validates and stores message', async () => {
   assert.strictEqual(res.status, 201);
   const data = await res.json();
   assert.strictEqual(data.success, true);
-  assert.ok(data.data.id);
+  assert.equal(data.data.emailNotificationDispatched,true);
+  rejectMail=true;
+  const failed=await fetch(baseUrl+'/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  assert.equal(failed.status,503);
+  assert.equal((await failed.json()).success,false);
+  rejectMail=false;
 });
 
 test('POST /api/contact rejects invalid payloads', async () => {
@@ -96,7 +119,7 @@ test('POST /api/contact rejects invalid payloads', async () => {
   assert.strictEqual(data.success, false);
 });
 
-test('Admin Auth: POST /api/admin/login and retrieve messages', async () => {
+test('Admin Auth: POST /api/admin/login and retrieve only delivery metadata', async () => {
   // Test invalid login
   const badLogin = await fetch(`${baseUrl}/api/admin/login`, {
     method: 'POST',
@@ -116,14 +139,16 @@ test('Admin Auth: POST /api/admin/login and retrieve messages', async () => {
   assert.strictEqual(loginData.success, true);
   assert.ok(loginData.token);
 
-  // Access protected messages
-  const messagesRes = await fetch(`${baseUrl}/api/admin/messages`, {
-    headers: { Authorization: `Bearer ${loginData.token}` }
-  });
-  assert.strictEqual(messagesRes.status, 200);
-  const messagesData = await messagesRes.json();
-  assert.strictEqual(messagesData.success, true);
-  assert.ok(messagesData.count >= 1);
+  const url=baseUrl+'/api/admin/analytics';
+  assert.equal((await fetch(url)).status,401);
+  const headers={Authorization:'Bearer '+loginData.token};
+  const res=await fetch(url,{headers});
+  assert.equal(res.headers.get('cache-control'),'private, no-store');
+  const {data}=await res.json();
+  assert.deepStrictEqual(data.deliveries.items,[{subject:'Demo',event:'delivered',time:'2026-12-25'}]);
+  denyRead=true;
+  assert.equal((await (await fetch(url,{headers})).json()).data.deliveries.status,'access');
+  denyRead=false;
 });
 
 

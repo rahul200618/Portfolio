@@ -1114,7 +1114,7 @@ footer{text-align:center;padding:40px;border-top:1px solid var(--border);font-fa
           </div>
           <div class="telemetry-metrics">
             <div>
-              <div class="t-metric-val" id="t-metric-visits">1,420</div>
+              <div class="t-metric-val" id="t-metric-visits">&mdash;</div>
               <div class="t-metric-lbl">TOTAL VISITS</div>
             </div>
             <div>
@@ -1122,7 +1122,7 @@ footer{text-align:center;padding:40px;border-top:1px solid var(--border);font-fa
               <div class="t-metric-lbl">PRODUCTION APPS</div>
             </div>
             <div>
-              <div class="t-metric-val" id="t-metric-downloads">215</div>
+              <div class="t-metric-val" id="t-metric-downloads">&mdash;</div>
               <div class="t-metric-lbl">RESUME DOWNLOADS</div>
             </div>
           </div>
@@ -1131,7 +1131,7 @@ footer{text-align:center;padding:40px;border-top:1px solid var(--border);font-fa
 
       <div class="contact-form-card">
         <div class="form-title"><span>⚡</span> TRANSMIT INQUIRY</div>
-        <p class="form-sub">Powered by Express REST API, SQLite persistence &amp; rate limiting.</p>
+        <p class="form-sub">Sent directly by email. No messages are stored on this site.</p>
         
         <div id="contact-feedback" class="form-feedback"></div>
 
@@ -1825,7 +1825,8 @@ if(navToggle && navLinksEl){
   setTimeout(dismissPreloader, 2200);
 })();
 </script>
-<script src="js/app.js"></script>
+<script src="js/runtime.js"></script>
+<script src="js/app.js?v=mail2"></script>
 <script src="js/terminal.js"></script>
 <script src="js/chat.js"></script>
 </body>

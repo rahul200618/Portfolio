@@ -15,13 +15,6 @@
 
   let adminToken = sessionStorage.getItem(TOKEN_KEY);
 
-  // Check initial login state
-  if (adminToken) {
-    verifyAndInit();
-  } else {
-    overlay.style.display = 'flex';
-  }
-
   // Handle Login Submission
   loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -55,134 +48,129 @@
   btnLogout.addEventListener('click', () => {
     sessionStorage.removeItem(TOKEN_KEY);
     adminToken = null;
+    window.location.reload();
     overlay.style.display = 'flex';
     document.getElementById('admin-password').value = '';
   });
 
-  async function verifyAndInit() {
-    try {
-      const res = await fetch(`${API_BASE}/api/admin/messages`, {
-        headers: { Authorization: `Bearer ${adminToken}` }
-      });
-      if (res.ok) {
-        overlay.style.display = 'none';
-        loadDashboard();
-      } else {
-        sessionStorage.removeItem(TOKEN_KEY);
-        adminToken = null;
-        overlay.style.display = 'flex';
+  let loading = false;
+  const el = id => document.getElementById(id);
+  const format = value => value?.toLocaleString() ?? '—';
+  function breakdown(id, rows, daily) {
+    const box = el(id);
+    box.replaceChildren();
+    if (!rows?.length) {
+      const note = document.createElement('p');
+      note.className = 'traffic-note';
+      note.textContent = rows ? 'No traffic recorded for this period.' : 'Report unavailable.';
+      box.append(note);
+      return;
+    }
+    function line(values) {
+      const row = document.createElement('div');
+      row.className = 'traffic-row';
+      for (const value of values) {
+        const span = document.createElement('span');
+        span.textContent = value;
+        row.append(span);
       }
-    } catch (_) {
-      overlay.style.display = 'flex';
+      box.append(row);
+    }
+    line([daily ? 'Date' : 'Source', 'Visitors', 'Views']);
+    const peak = Math.max(1, ...rows.map(row => row.pageviews));
+    for (const row of rows) {
+      const label = daily ? new Date(row.label).toLocaleDateString('en-GB', { timeZone:'UTC', day:'numeric', month:'short' }) : row.label || 'Direct';
+      line([label, format(row.visitors), format(row.pageviews)]);
+      const bar = document.createElement('div');
+      bar.className = 'traffic-bar';
+      bar.style.width = (100 * row.pageviews / peak) + '%';
+      box.append(bar);
+    }
+  }
+
+  async function loadMetricsAndAnalytics() {
+    if (!adminToken || loading) return;
+    loading = true;
+    const token = adminToken;
+    el('refresh-traffic').disabled = true;
+    try {
+      const res = await fetch(API_BASE + '/api/admin/analytics', {
+        headers: { Authorization: 'Bearer ' + token }, cache: 'no-store'
+      });
+      if (token !== adminToken) return;
+      if ([401,403].includes(res.status)) { btnLogout.click(); return; }
+      if (!res.ok) throw new Error();
+      const { data } = await res.json();
+      if (token !== adminToken) return;
+      overlay.style.display = 'none';
+      const report = data.traffic || {};
+      el('stat-visitors').textContent = format(report.visitors);
+      el('stat-visits').textContent = format(report.pageviews);
+      el('stat-downloads').textContent = format(data.resumeDownloads);
+      const fallback = data.totalVisits == null ? '' : ' Portfolio counter · ' + format(data.totalVisits) + ' all-time page views.';
+      const notices = {
+        unconfigured: 'Set VERCEL_ANALYTICS_TOKEN on the server to connect Vercel Web Analytics.',
+        access: 'Check the Vercel token and its project access.'
+      };
+      el('traffic-status').textContent = report.status === 'ready'
+        ? 'Vercel Web Analytics · Last 7 days including today · Updated ' + new Date(report.updated).toLocaleTimeString()
+        : (notices[report.status] || 'Vercel Web Analytics is temporarily unavailable.') + fallback;
+      breakdown('traffic-days', report.days?.sort((a,b) => a.label.localeCompare(b.label)), true);
+      breakdown('traffic-sources', report.sources);
+      showDeliveries(data.deliveries);
+      return data;
+    } catch {
+      el('traffic-status').textContent = 'Could not refresh analytics. Try again shortly.';
+      if (overlay.style.display !== 'none') {
+        overlay.style.display = 'flex';
+        loginError.textContent = 'Unable to verify the session. Please sign in again.';
+        loginError.style.display = 'block';
+      }
+    } finally {
+      loading = false;
+      el('refresh-traffic').disabled = false;
     }
   }
 
   async function loadDashboard() {
-    await Promise.all([
-      loadMetricsAndAnalytics(),
-      loadMessages(),
-      loadSystemTelemetry()
-    ]);
+    const data = await loadMetricsAndAnalytics();
+    if (!data) return;
+
+    loadSystemTelemetry();
   }
+  el('refresh-traffic').addEventListener('click', loadMetricsAndAnalytics);
+  setInterval(() => {
+    if (adminToken && !document.hidden && el('tab-system').style.display === 'none') loadMetricsAndAnalytics();
+  }, 60000);
+  if (adminToken) loadDashboard();
+  else overlay.style.display = 'flex';
 
-  async function loadMetricsAndAnalytics() {
-    try {
-      const res = await fetch(`${API_BASE}/api/admin/analytics`, {
-        headers: { Authorization: `Bearer ${adminToken}` }
-      });
-      if (!res.ok) return;
-
-      const { data } = await res.json();
-      document.getElementById('stat-inquiries').textContent = data.totalInquiries;
-      document.getElementById('stat-unread').textContent = data.unreadInquiries;
-      document.getElementById('stat-visits').textContent = data.totalVisits.toLocaleString();
-      document.getElementById('stat-downloads').textContent = data.resumeDownloads;
-      document.getElementById('inbox-count').textContent = data.totalInquiries;
-
-      // Render recent visits
-      const visitsContainer = document.getElementById('recent-visits-list');
-      if (data.recentVisits && data.recentVisits.length > 0) {
-        visitsContainer.innerHTML = data.recentVisits.map(v => `
-          <div style="padding:8px 0; border-bottom:1px solid rgba(255,255,255,0.05); display:flex; justify-content:space-between;">
-            <span>${escapeHtml(v.path)} · Browser: ${escapeHtml(v.browser)}</span>
-            <span style="color:#00d4ff;">${new Date(v.timestamp).toLocaleTimeString()}</span>
-          </div>
-        `).join('');
-      } else {
-        visitsContainer.innerHTML = '<div>No visitor activity recorded yet.</div>';
-      }
-    } catch (err) {
-      console.error('Error loading analytics:', err);
-    }
-  }
-
-  async function loadMessages() {
-    const container = document.getElementById('messages-container');
-    try {
-      const res = await fetch(`${API_BASE}/api/admin/messages`, {
-        headers: { Authorization: `Bearer ${adminToken}` }
-      });
-      const { data } = await res.json();
-
-      if (!data || data.length === 0) {
-        container.innerHTML = '<div class="empty-state">// No transmissions received yet. All clear!</div>';
-        return;
-      }
-
-      container.innerHTML = data.map(msg => `
-        <div class="message-card ${msg.read ? '' : 'unread'}" id="card-${msg.id}">
-          <div class="msg-header">
-            <div>
-              <div class="msg-sender">
-                ${escapeHtml(msg.name)}
-                ${!msg.read ? '<span class="msg-badge">NEW</span>' : ''}
-              </div>
-              <div class="msg-email">${escapeHtml(msg.email)}</div>
-            </div>
-            <div class="msg-date">${new Date(msg.createdAt).toLocaleString()}</div>
-          </div>
-          <div class="msg-subject">CATEGORY: ${escapeHtml(msg.subject)}</div>
-          <div class="msg-body">${escapeHtml(msg.message)}</div>
-          <div class="msg-actions">
-            <a class="btn-msg" href="mailto:${encodeURIComponent(msg.email)}?subject=Re: ${encodeURIComponent(msg.subject)}">✉ Reply via Email</a>
-            ${!msg.read ? `<button class="btn-msg" onclick="window.markRead('${msg.id}')">✓ Mark Read</button>` : ''}
-            <button class="btn-msg btn-msg-danger" onclick="window.deleteMsg('${msg.id}')">✕ Delete</button>
-          </div>
-        </div>
-      `).join('');
-    } catch (err) {
-      container.innerHTML = '<div class="empty-state">Error fetching inquiries.</div>';
+  function showDeliveries(report) {
+    const list = el('messages-container');
+    list.replaceChildren();
+    const ready = report?.status === 'ready';
+    const items = ready ? report.items : [];
+    el('inbox-count').textContent = ready ? '(' + items.length + ')' : '';
+    const permissions = report?.status === 'access' || report?.status === 'unconfigured';
+    el('inbox-summary').textContent = ready
+      ? 'Up to 15 portfolio inquiries from the last 100 Resend emails. Open Gmail to read and reply.'
+      : permissions ? 'Delivery history needs a Resend key with read access. Set RESEND_STATUS_API_KEY on the server.'
+      : 'Resend delivery history is unavailable. Check Gmail or try refreshing.';
+    if (ready && !items.length) list.textContent = 'No matching inquiries in recent Resend activity.';
+    for (const item of items) {
+      const card = document.createElement('article');
+      card.className = 'metric-card delivery';
+      const subject = document.createElement('strong');
+      subject.textContent = item.subject;
+      const date = document.createElement('time');
+      date.textContent = new Date(item.time).toLocaleString();
+      const status = document.createElement('span');
+      status.textContent = item.event.replaceAll('_', ' ');
+      status.dataset.event = item.event;
+      card.append(subject, date, status);
+      list.append(card);
     }
   }
-
-  window.markRead = async function (id) {
-    try {
-      const res = await fetch(`${API_BASE}/api/admin/messages/${id}/read`, {
-        method: 'PATCH',
-        headers: { Authorization: `Bearer ${adminToken}` }
-      });
-      if (res.ok) {
-        loadDashboard();
-      }
-    } catch (err) {
-      alert('Failed to update message.');
-    }
-  };
-
-  window.deleteMsg = async function (id) {
-    if (!confirm('Permanently delete this inquiry from the database?')) return;
-    try {
-      const res = await fetch(`${API_BASE}/api/admin/messages/${id}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${adminToken}` }
-      });
-      if (res.ok) {
-        loadDashboard();
-      }
-    } catch (err) {
-      alert('Failed to delete message.');
-    }
-  };
 
   async function loadSystemTelemetry() {
     const pre = document.getElementById('system-telemetry-pre');
@@ -205,57 +193,8 @@
       document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
       const targetEl = document.getElementById(`tab-${target}`);
       if (targetEl) targetEl.style.display = 'block';
+      if (target === 'messages') loadMetricsAndAnalytics();
     });
   });
 
-  // Export Inquiries to CSV
-  const btnExport = document.getElementById('btn-export-csv');
-  if (btnExport) {
-    btnExport.addEventListener('click', async () => {
-      try {
-        const res = await fetch(`${API_BASE}/api/admin/messages`, {
-          headers: { Authorization: `Bearer ${adminToken}` }
-        });
-        const { data } = await res.json();
-        if (!data || data.length === 0) {
-          alert('No inquiries found to export.');
-          return;
-        }
-
-        const headers = ['ID', 'Date', 'Name', 'Email', 'Subject', 'Message', 'Read'];
-        const rows = data.map(m => [
-          `"${m.id}"`,
-          `"${new Date(m.createdAt).toLocaleString()}"`,
-          `"${(m.name || '').replace(/"/g, '""')}"`,
-          `"${(m.email || '').replace(/"/g, '""')}"`,
-          `"${(m.subject || '').replace(/"/g, '""')}"`,
-          `"${(m.message || '').replace(/"/g, '""')}"`,
-          `"${m.read ? 'Yes' : 'No'}"`
-        ]);
-
-        const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `rahul_portfolio_inquiries_${new Date().toISOString().slice(0, 10)}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      } catch (err) {
-        alert('Failed to export CSV: ' + err.message);
-      }
-    });
-  }
-
-  function escapeHtml(str) {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
 })();
-

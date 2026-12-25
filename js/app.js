@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const API_BASE = window.location.origin.includes('http') ? window.location.origin : 'http://localhost:5000';
+  const API_BASE = window.portfolioApiOrigin || window.location.origin;
   let cachedProjects = [];
 
   // Helper: map category to CSS top-bar class
@@ -68,9 +68,9 @@
         if (statusText) statusText.textContent = 'API ONLINE';
         if (latencyEl) latencyEl.textContent = `${latency}ms`;
 
-        if (metricVisits && data.liveVisitorCount) metricVisits.textContent = data.liveVisitorCount.toLocaleString();
+        if (metricVisits && data.liveVisitorCount != null) metricVisits.textContent = data.liveVisitorCount.toLocaleString();
         if (metricApps && data.productionAppsShipped) metricApps.textContent = data.productionAppsShipped;
-        if (metricDownloads && data.resumeDownloads) metricDownloads.textContent = data.resumeDownloads;
+        if (metricDownloads && data.resumeDownloads != null) metricDownloads.textContent = data.resumeDownloads;
       }
     } catch (_) {
       if (statusDot) statusDot.style.background = '#f59e0b';
@@ -340,7 +340,7 @@
 
         const result = await response.json();
 
-        if (response.ok && result.success) {
+        if (response.ok && result.success && result.data?.emailNotificationDispatched === true) {
           showFeedback(`✓ ${result.message}`, 'success');
           form.reset();
           if (charCounter) charCounter.textContent = '0 / 3000';

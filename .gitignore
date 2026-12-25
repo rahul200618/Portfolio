@@ -9,3 +9,4 @@ data/admin.json
 data/messages.json
 data/analytics.json
 data/*.tmp
+data/activity-counts.json
